@@ -1,0 +1,33 @@
+const admin = require('firebase-admin');
+
+function getAdminApp() {
+  if (admin.apps.length) return admin.app();
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is missing in Vercel Environment Variables.');
+  let serviceAccount;
+  try { serviceAccount = JSON.parse(raw); } catch (_) { throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON.'); }
+  if (serviceAccount.private_key) serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+    databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://nadiasubmission-e4958-default-rtdb.firebaseio.com'
+  });
+  return admin.app();
+}
+
+function getDb() { getAdminApp(); return admin.database(); }
+function getAuth() { getAdminApp(); return admin.auth(); }
+function bearer(req) { return (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim(); }
+async function verifyUser(req) {
+  const token = bearer(req);
+  if (!token) { const e = new Error('ലോഗിൻ ആവശ്യമാണ്.'); e.status = 401; throw e; }
+  try { return await getAuth().verifyIdToken(token); }
+  catch (_) { const e = new Error('ലോഗിൻ കാലാവധി കഴിഞ്ഞു. വീണ്ടും പ്രവേശിക്കുക.'); e.status = 401; throw e; }
+}
+async function verifyAdmin(req) {
+  const decoded = await verifyUser(req);
+  if (decoded.role !== 'admin') {
+    const e = new Error('ഈ പ്രവർത്തനം അഡ്മിന് മാത്രമേ ചെയ്യാനാകൂ.'); e.status = 403; throw e;
+  }
+  return decoded;
+}
+module.exports = { admin, getAdminApp, getDb, getAuth, verifyUser, verifyAdmin };
