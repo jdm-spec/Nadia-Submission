@@ -1,9 +1,0 @@
-{
-  "name": "nadia-submission",
-  "version": "1.0.0",
-  "private": true,
-  "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "firebase-admin": "^12.7.0"
-  }
-}
